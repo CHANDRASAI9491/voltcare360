@@ -1,0 +1,16 @@
+# Salesforce DX
+.sf/
+.sfdx/
+.localdevserver/
+deploy-options.json
+
+# Node / LWC
+node_modules/
+coverage/
+**/jsconfig.json
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

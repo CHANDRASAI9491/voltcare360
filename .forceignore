@@ -1,0 +1,20 @@
+package.xml
+
+# LWC configuration files
+**/jsconfig.json
+**/.eslintrc.json
+
+# LWC Jest
+**/__tests__/**
+
+# Salesforce DX
+.sf/
+.sfdx/
+.localdevserver/
+deploy-options.json
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Technician__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <label>Technician</label>
+    <lookupFilter>
+        <active>true</active>
+        <errorMessage>Only Available technicians can be assigned to a Service Visit.</errorMessage>
+        <filterItems>
+            <field>Technician__c.Status__c</field>
+            <operation>equals</operation>
+            <value>Available</value>
+        </filterItems>
+        <isOptional>false</isOptional>
+    </lookupFilter>
+    <referenceTo>Technician__c</referenceTo>
+    <relationshipLabel>Service Visits</relationshipLabel>
+    <relationshipName>Service_Visits</relationshipName>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>
+

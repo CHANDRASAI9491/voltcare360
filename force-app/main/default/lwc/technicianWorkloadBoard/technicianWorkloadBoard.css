@@ -1,0 +1,19 @@
+.board-container {
+    min-height: 8rem;
+    position: relative;
+}
+
+.spinner-wrapper {
+    min-height: 6rem;
+    position: relative;
+}
+
+.tech-card {
+    border: 1px solid #e5e5e5;
+    border-radius: 0.25rem;
+    height: 100%;
+}
+
+.visit-row {
+    padding: 0.5rem;
+}

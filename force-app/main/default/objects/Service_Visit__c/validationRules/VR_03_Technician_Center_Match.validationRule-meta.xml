@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>VR_03_Technician_Center_Match</fullName>
+    <active>true</active>
+    <description>Assigned Technician must belong to the same Service Center as the parent Case.</description>
+    <errorConditionFormula>NOT($Permission.Bypass_Validation) &amp;&amp; NOT(ISBLANK(Technician__c)) &amp;&amp; NOT(ISBLANK(Case__r.Service_Center__c)) &amp;&amp; Technician__r.Service_Center__c &lt;&gt; Case__r.Service_Center__c</errorConditionFormula>
+    <errorDisplayField>Technician__c</errorDisplayField>
+    <errorMessage>Assigned Technician must belong to the Case Service Center.</errorMessage>
+</ValidationRule>

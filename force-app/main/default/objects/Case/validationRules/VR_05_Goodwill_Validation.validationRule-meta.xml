@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>VR_05_Goodwill_Validation</fullName>
+    <active>true</active>
+    <description>Goodwill amount is only allowed for out-of-warranty assets and cannot exceed 20,000.</description>
+    <errorConditionFormula>NOT($Permission.Bypass_Validation) &amp;&amp; NOT(ISBLANK(Goodwill_Amount__c)) &amp;&amp; (Asset.Under_Warranty__c = TRUE || Goodwill_Amount__c &gt; 20000)</errorConditionFormula>
+    <errorDisplayField>Goodwill_Amount__c</errorDisplayField>
+    <errorMessage>Goodwill Amount cannot exceed 20,000 and is not permitted when the Asset is under warranty.</errorMessage>
+</ValidationRule>

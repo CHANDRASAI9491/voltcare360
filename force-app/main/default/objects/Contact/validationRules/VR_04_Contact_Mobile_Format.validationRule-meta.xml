@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>VR_04_Contact_Mobile_Format</fullName>
+    <active>true</active>
+    <description>Validates 10-digit mobile phone formats for India and United States contacts.</description>
+    <errorConditionFormula>NOT($Permission.Bypass_Validation) &amp;&amp; NOT(ISBLANK(MobilePhone)) &amp;&amp; ((MailingCountry = &apos;India&apos; &amp;&amp; NOT(REGEX(MobilePhone, &apos;^[6-9][0-9]{9}$&apos;))) || (MailingCountry = &apos;United States&apos; &amp;&amp; NOT(REGEX(MobilePhone, &apos;^[0-9]{10}$&apos;))))</errorConditionFormula>
+    <errorDisplayField>MobilePhone</errorDisplayField>
+    <errorMessage>Enter a valid 10-digit mobile number (starting with 6-9 for India, or 10 digits for United States).</errorMessage>
+</ValidationRule>

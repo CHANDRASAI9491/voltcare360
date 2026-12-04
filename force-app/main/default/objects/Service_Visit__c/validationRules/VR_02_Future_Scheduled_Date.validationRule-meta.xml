@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>VR_02_Future_Scheduled_Date</fullName>
+    <active>true</active>
+    <description>Scheduled Date/Time cannot be in the past when creating a new Service Visit.</description>
+    <errorConditionFormula>NOT($Permission.Bypass_Validation) &amp;&amp; ISNEW() &amp;&amp; NOT(ISBLANK(Scheduled_Date_Time__c)) &amp;&amp; Scheduled_Date_Time__c &lt; NOW()</errorConditionFormula>
+    <errorDisplayField>Scheduled_Date_Time__c</errorDisplayField>
+    <errorMessage>Scheduled Date/Time cannot be in the past for a new Service Visit.</errorMessage>
+</ValidationRule>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GlobalValueSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customValue>
+        <fullName>AC</fullName>
+        <default>false</default>
+        <label>AC</label>
+    </customValue>
+    <customValue>
+        <fullName>Washing Machine</fullName>
+        <default>false</default>
+        <label>Washing Machine</label>
+    </customValue>
+    <customValue>
+        <fullName>Refrigerator</fullName>
+        <default>false</default>
+        <label>Refrigerator</label>
+    </customValue>
+    <description>Shared product categories across VoltCare 360 Assets, Cases, Spare Parts, and Technician Skills.</description>
+    <masterLabel>Product Category</masterLabel>
+    <sorted>false</sorted>
+</GlobalValueSet>

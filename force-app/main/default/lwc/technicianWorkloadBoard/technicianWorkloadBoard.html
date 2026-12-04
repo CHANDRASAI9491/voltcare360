@@ -1,0 +1,201 @@
+<template>
+    <lightning-card title="Technician Workload Board" icon-name="custom:custom15">
+        <div slot="actions" class="slds-grid slds-grid_vertical-align-center slds-gutters_x-small">
+            <div class="slds-col">
+                <lightning-combobox
+                    name="skillFilter"
+                    label="Filter by Skill"
+                    variant="label-hidden"
+                    value={selectedSkill}
+                    options={skillOptions}
+                    onchange={handleSkillChange}
+                    placeholder="Filter by Skill"
+                ></lightning-combobox>
+            </div>
+            <div class="slds-col">
+                <lightning-button-icon
+                    icon-name="utility:refresh"
+                    alternative-text="Refresh workload"
+                    title="Refresh"
+                    onclick={handleRefresh}
+                ></lightning-button-icon>
+            </div>
+        </div>
+
+        <div class="slds-p-around_medium board-container">
+            <template lwc:if={isLoading}>
+                <div class="spinner-wrapper">
+                    <lightning-spinner alternative-text="Loading technician workload" size="medium"></lightning-spinner>
+                </div>
+            </template>
+
+            <template lwc:if={errorMessage}>
+                <div class="slds-notify slds-notify_alert slds-alert_error slds-m-bottom_medium" role="alert">
+                    <span class="slds-assistive-text">Error</span>
+                    <h2>{errorMessage}</h2>
+                </div>
+            </template>
+
+            <template lwc:if={hasTechnicians}>
+                <div class="slds-grid slds-wrap slds-gutters">
+                    <template for:each={filteredTechnicians} for:item="tech">
+                        <div
+                            key={tech.Id}
+                            class="slds-col slds-size_1-of-1 slds-large-size_1-of-2 slds-m-bottom_medium"
+                        >
+                            <article class="slds-card tech-card">
+                                <div class="slds-card__header slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
+                                    <div class="slds-media slds-media_center slds-has-flexi-truncate">
+                                        <div class="slds-media__figure">
+                                            <lightning-icon
+                                                icon-name="standard:service_resource"
+                                                size="small"
+                                                alternative-text="Technician"
+                                            ></lightning-icon>
+                                        </div>
+                                        <div class="slds-media__body">
+                                            <h2 class="slds-card__header-title slds-truncate" title={tech.Name}>
+                                                {tech.Name}
+                                            </h2>
+                                            <p class="slds-text-body_small slds-text-color_weak">
+                                                Status: {tech.Status} &bull; Skills: {tech.skillsDisplay}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div class="slds-no-flex">
+                                        <span class={tech.badgeClass} title={tech.badgeLabel}>
+                                            {tech.badgeLabel}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="slds-card__body slds-card__body_inner">
+                                    <template lwc:if={tech.hasOpenVisits}>
+                                        <ul class="slds-has-dividers_around-space">
+                                            <template for:each={tech.formattedVisits} for:item="visit">
+                                                <li key={visit.Id} class="slds-item visit-row">
+                                                    <div class="slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
+                                                        <div class="slds-truncate slds-p-right_small">
+                                                            <p class="slds-text-title_bold">
+                                                                {visit.Name} &mdash; Case {visit.caseNumber}
+                                                            </p>
+                                                            <p class="slds-text-body_small slds-text-color_weak slds-truncate">
+                                                                {visit.productCategory} &bull; {visit.Status__c}
+                                                                <template lwc:if={visit.Scheduled_Date_Time__c}>
+                                                                    &nbsp;&bull;&nbsp;
+                                                                    <lightning-formatted-date-time
+                                                                        value={visit.Scheduled_Date_Time__c}
+                                                                        year="numeric"
+                                                                        month="short"
+                                                                        day="2-digit"
+                                                                        hour="2-digit"
+                                                                        minute="2-digit"
+                                                                    ></lightning-formatted-date-time>
+                                                                </template>
+                                                            </p>
+                                                        </div>
+                                                        <div class="slds-no-flex">
+                                                            <lightning-button
+                                                                label="Reassign"
+                                                                variant="neutral"
+                                                                data-visit-id={visit.Id}
+                                                                data-visit-name={visit.Name}
+                                                                data-tech-id={tech.Id}
+                                                                onclick={handleOpenReassignModal}
+                                                            ></lightning-button>
+                                                        </div>
+                                                    </div>
+                                                </li>
+                                            </template>
+                                        </ul>
+                                    </template>
+                                    <template lwc:else>
+                                        <p class="slds-text-body_small slds-text-color_weak slds-p-vertical_x-small">
+                                            No open service visits assigned.
+                                        </p>
+                                    </template>
+                                </div>
+                            </article>
+                        </div>
+                    </template>
+                </div>
+            </template>
+
+            <template lwc:else>
+                <template lwc:if={showEmptyState}>
+                    <div class="slds-illustration slds-illustration_small slds-p-vertical_large slds-text-align_center">
+                        <lightning-icon
+                            icon-name="utility:info"
+                            size="medium"
+                            alternative-text="No technicians"
+                            class="slds-m-bottom_small"
+                        ></lightning-icon>
+                        <p class="slds-text-heading_small">No Technicians Found</p>
+                        <p class="slds-text-body_small slds-text-color_weak">
+                            No technicians match the selected skill filter for this Service Center.
+                        </p>
+                    </div>
+                </template>
+            </template>
+        </div>
+    </lightning-card>
+
+    <template lwc:if={isModalOpen}>
+        <section
+            role="dialog"
+            tabindex="-1"
+            aria-modal="true"
+            aria-labelledby="reassign-modal-heading"
+            class="slds-modal slds-fade-in-open"
+        >
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <lightning-button-icon
+                        icon-name="utility:close"
+                        alternative-text="Close"
+                        variant="bare-inverse"
+                        class="slds-modal__close"
+                        onclick={handleCloseModal}
+                    ></lightning-button-icon>
+                    <h2 id="reassign-modal-heading" class="slds-modal__title slds-hyphenate">
+                        Reassign Service Visit {selectedVisitName}
+                    </h2>
+                </header>
+
+                <div class="slds-modal__content slds-p-around_medium">
+                    <template lwc:if={hasReassignTargets}>
+                        <lightning-combobox
+                            name="targetTechnician"
+                            label="Select Available Technician"
+                            value={selectedTargetTechId}
+                            options={reassignTechOptions}
+                            onchange={handleTargetTechChange}
+                            required
+                        ></lightning-combobox>
+                    </template>
+                    <template lwc:else>
+                        <p class="slds-text-body_regular slds-text-color_error">
+                            No other Available technicians exist in this Service Center.
+                        </p>
+                    </template>
+                </div>
+
+                <footer class="slds-modal__footer">
+                    <lightning-button
+                        label="Cancel"
+                        onclick={handleCloseModal}
+                        disabled={isSaving}
+                    ></lightning-button>
+                    <lightning-button
+                        label="Confirm Reassign"
+                        variant="brand"
+                        class="slds-m-left_x-small"
+                        onclick={handleConfirmReassign}
+                        disabled={isConfirmDisabled}
+                    ></lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
+    </template>
+</template>
