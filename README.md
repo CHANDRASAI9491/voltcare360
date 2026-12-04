@@ -26,11 +26,12 @@ VoltCare 360 is a Salesforce DX project (`sourceApiVersion` `62.0`) implementing
   - Validation Rules: `VR_01_Resolution_Notes_Required`, `VR_02_Future_Scheduled_Date`, `VR_03_Technician_Center_Match`, `VR_04_Contact_Mobile_Format`, `VR_05_Goodwill_Validation`
   - Lightning App & Tabs: `VoltCare_360` app and tabs for `Service_Center__c`, `Technician__c`, `Service_Visit__c`, `Spare_Part__c`
 
-### Apex & LWC
+### Apex, Automation & LWC
 - **OOP Charge Calculator**: `IServiceChargeCalculator`, `ServiceChargeCalculator`, `WarrantyChargeCalculator`, `AmcChargeCalculator`, `StandardChargeCalculator`, `ServiceChargeCalculatorFactory`
 - **Triggers & Handlers**: `PartUsageTrigger` / `PartUsageTriggerHandler`, `ServiceVisitTrigger` / `ServiceVisitTriggerHandler`
-- **Invocable Assignment**: `TechnicianAssignmentService.assign(List<Id> visitIds)`
-- **LWC**: `technicianWorkloadBoard` (`Service_Center__c` record page) backed by `TechnicianWorkloadController`
+- **Invocable Assignment & Flow**: `TechnicianAssignmentService.assign(List<Id> visitIds)` invoked automatically on `Service_Visit__c` create via active Flow `Assign_Technician_On_Visit_Create` (with non-failing fault path)
+- **LWC & Record Page**: `technicianWorkloadBoard` placed on `Service_Center_Record_Page` (set as org default for `Service_Center__c`) backed by `TechnicianWorkloadController`
+- **Tests**: `TestDataFactory`, `ServiceChargeCalculatorTest`, `PartUsageTriggerTest`, `ServiceVisitTriggerTest`, `TechnicianAssignmentTest`, `TechnicianWorkloadControllerTest`, `VoltCarePermissionsTest`, and LWC Jest tests (`technicianWorkloadBoard.test.js`)
 
 ---
 
@@ -70,14 +71,43 @@ sf project deploy start `
   --source-dir force-app/main/default/permissionsets `
   --wait 10
 
-# Phase C: Lightning Web Component
-sf project deploy start --source-dir force-app/main/default/lwc --wait 10
+# Phase C: Lightning Web Component, Flow & Record Page
+sf project deploy start `
+  --source-dir force-app/main/default/lwc `
+  --source-dir force-app/main/default/flows `
+  --source-dir force-app/main/default/flexipages `
+  --source-dir force-app/main/default/objects/Service_Center__c/Service_Center__c.object-meta.xml `
+  --wait 10
 ```
 
 ---
 
-## Test Commands
+## Verification
 
+### Automated Flow & Record Page Status (Deployed)
+- **Auto-Assignment Flow (`Assign_Technician_On_Visit_Create`):** Deployed as `Active` (`RecordAfterSave` on `Service_Visit__c` create where `Technician__c` is null and `Status__c = 'Scheduled'`). Verified via Anonymous Apex with throwaway `FlowTest` records confirming `Technician__c` is populated automatically on insert without failing saves on fault.
+- **Lightning Record Page (`Service_Center_Record_Page`):** Deployed with `technicianWorkloadBoard` and activated as the org default `View` override on `Service_Center__c`.
+
+### Smoke Test (`scripts/apex/smokeTest.apex`)
+Run the end-to-end Anonymous Apex smoke test (requires `VoltCare_Admin` assigned to the executing user):
+
+```powershell
+sf apex run --file scripts/apex/smokeTest.apex --target-org VoltCareDev
+```
+
+Expected debug line in output:
+
+```text
+SMOKE TEST PASSED. Service charge = 2948.82
+```
+
+To delete the smoke test records afterwards:
+
+```powershell
+sf apex run --file scripts/apex/cleanup.apex --target-org VoltCareDev
+```
+
+### Apex Tests & Code Coverage
 Run the VoltCare 360 Apex test suite with code coverage:
 
 ```powershell
@@ -87,6 +117,7 @@ sf apex run test `
   --class-names ServiceVisitTriggerTest `
   --class-names TechnicianAssignmentTest `
   --class-names TechnicianWorkloadControllerTest `
+  --class-names VoltCarePermissionsTest `
   --code-coverage --result-format human --wait 20
 ```
 
@@ -100,44 +131,16 @@ sf apex run test --test-level RunLocalTests --code-coverage --result-format huma
 
 ## Manual Setup
 
-The following org-level configurations and declarative automations are not included as deployable metadata and should be configured directly in Salesforce Setup:
+The following org-level settings cannot be deployed as project metadata and must be configured in Salesforce Setup:
 
 1. **Single-Currency INR (`₹`)**:
    - Navigate to **Setup > Company Information > Edit**.
    - Set **Currency Locale** to **English (India) - INR** and ensure **Activate Multiple Currencies** remains unchecked.
 2. **State and Country/Territory Picklists**:
    - Navigate to **Setup > State and Country/Territory Picklists**.
-   - Configure and activate **India** (`Telangana`, `Karnataka`, `Tamil Nadu`) and **United States** (`California`, `Texas`) for standard Address fields (such as `Contact.MailingCountry`, which is validated by `VR_04_Contact_Mobile_Format`).
+   - Configure and activate **India** (`Telangana`, `Karnataka`, `Tamil Nadu`) and **United States** (`California`, `Texas`) for standard Address fields (such as `Contact.MailingCountry`, validated by `VR_04_Contact_Mobile_Format`).
    - *(Note: `Service_Center__c.Country__c` and `Service_Center__c.State__c` are deployed as dependent custom picklists in this project.)*
-3. **Assign Permission Sets**:
-   - Navigate to **Setup > Permission Sets**.
-   - Assign **`VoltCare_Admin`** to Service Center Managers and Administrators.
-   - Assign **`VoltCare_Technician`** to Field Technicians.
-4. **Flows (calling `TechnicianAssignmentService.assign`)**:
-   - Open **Setup > Flows > New Flow > Record-Triggered Flow**.
-   - Object: **`Service_Visit__c`**, Trigger: **A record is created**, Condition: `Technician__c Is Null True`, Optimize for: **Actions and Related Records**.
-   - Add an **Action** element searching for **`Assign Technician to Service Visits`** (`TechnicianAssignmentService`) and pass `{!$Record.Id}` into `visitIds`. Activate the Flow.
-   - *(Optional)* Create a Record-Triggered Flow on `Case` to automatically create an initial `Service_Visit__c` using `Preferred_Visit_Date__c`.
-5. **Approval Process (Goodwill)**:
-   - Navigate to **Setup > Approval Processes** and select **`Case`**.
-   - Entry Criteria: `Goodwill_Amount__c > 0` AND `Goodwill_Approved__c = False`.
-   - Set Approver to the **Service Center Manager** (or Manager hierarchy).
-   - **Final Approval Action**: Field Update setting `Case.Goodwill_Approved__c = True`.
-   - **Final Rejection Action**: Field Update setting `Case.Goodwill_Approved__c = False`. Activate the process.
-6. **Queues**:
-   - Navigate to **Setup > Queues** and create regional/escalation queues (e.g., `VoltCare_India_South`, `VoltCare_US_West`, `VoltCare_Escalations`) with **Case** as a Supported Object.
-7. **Case Assignment & Escalation Rules**:
-   - **Setup > Case Assignment Rules**: Route new Cases to the appropriate Service Center queue based on `Service_Center__c` or `Product_Category__c`.
-   - **Setup > Case Escalation Rules**: Escalate Cases remaining open beyond target SLA hours to `VoltCare_Escalations` or the Service Center Manager.
-8. **Reports & Dashboards**:
-   - Build Reports in the **Reports** tab for:
-     - Open Service Visits by Technician
-     - Low-Stock Spare Parts (`Stock_Quantity__c <= Reorder_Level__c`)
-     - Completed Service Revenue (`Total_Service_Charge__c`) by Service Center
-     - Customer Feedback (`Customer_Feedback__c`) Average Rating
-   - Combine these into a **VoltCare 360 Operations** Dashboard.
-9. **Add LWC to the `Service_Center__c` Record Page**:
-   - Open any **Service Center** record in the **VoltCare 360** Lightning App.
-   - Click the **Gear icon > Edit Page** to open Lightning App Builder.
-   - Drag **`Technician Workload Board`** (under **Custom** components) onto the record page canvas.
-   - Click **Save** and **Activate** (assign as Org Default or for the **VoltCare 360** app).
+3. **Assign Permission Sets to Users**:
+   - Navigate to **Setup > Permission Sets** (or use `sf org assign permset`).
+   - Assign **`VoltCare_Admin`** to Service Center Managers and Administrators (`sf org assign permset --name VoltCare_Admin --target-org VoltCareDev`).
+   - Assign **`VoltCare_Technician`** to Field Technicians (grants visit read/edit, spare parts read, and `Part_Usage__c` create/read/edit without `Bypass_Validation`).
