@@ -1,18 +1,8 @@
 import { createElement } from 'lwc';
+import { registerApexTestWireAdapter } from '@salesforce/sfdx-lwc-jest';
 import TechnicianWorkloadBoard from 'c/technicianWorkloadBoard';
 import getWorkload from '@salesforce/apex/TechnicianWorkloadController.getWorkload';
 import reassignVisit from '@salesforce/apex/TechnicianWorkloadController.reassignVisit';
-
-jest.mock(
-    '@salesforce/apex/TechnicianWorkloadController.getWorkload',
-    () => {
-        const { createApexTestWireAdapter } = require('@salesforce/sfdx-lwc-jest');
-        return {
-            default: createApexTestWireAdapter(jest.fn())
-        };
-    },
-    { virtual: true }
-);
 
 jest.mock(
     '@salesforce/apex/TechnicianWorkloadController.reassignVisit',
@@ -21,6 +11,8 @@ jest.mock(
     }),
     { virtual: true }
 );
+
+const getWorkloadAdapter = registerApexTestWireAdapter(getWorkload);
 
 const MOCK_WORKLOAD = [
     {
@@ -65,6 +57,12 @@ async function flushPromises() {
     await Promise.resolve();
 }
 
+function findComboboxByName(shadowRoot, name) {
+    return Array.from(shadowRoot.querySelectorAll('lightning-combobox')).find(
+        (el) => el.name === name
+    );
+}
+
 describe('c-technician-workload-board', () => {
     afterEach(() => {
         while (document.body.firstChild) {
@@ -91,7 +89,7 @@ describe('c-technician-workload-board', () => {
         element.recordId = 'a0A000000000001AAA';
         document.body.appendChild(element);
 
-        getWorkload.emit(MOCK_WORKLOAD);
+        getWorkloadAdapter.emit(MOCK_WORKLOAD);
         await flushPromises();
 
         expect(element.shadowRoot.querySelector('lightning-spinner')).toBeNull();
@@ -109,7 +107,8 @@ describe('c-technician-workload-board', () => {
         expect(badges[2].classList.contains('slds-theme_error')).toBe(true);
 
         // Client-side skill filter
-        const combobox = element.shadowRoot.querySelector('lightning-combobox[name="skillFilter"]');
+        const combobox = findComboboxByName(element.shadowRoot, 'skillFilter');
+        expect(combobox).not.toBeUndefined();
         combobox.dispatchEvent(new CustomEvent('change', { detail: { value: 'AC' } }));
         await flushPromises();
 
@@ -124,7 +123,7 @@ describe('c-technician-workload-board', () => {
         element.recordId = 'a0A000000000001AAA';
         document.body.appendChild(element);
 
-        getWorkload.emit([]);
+        getWorkloadAdapter.emit([]);
         await flushPromises();
 
         expect(element.shadowRoot.querySelector('lightning-spinner')).toBeNull();
@@ -141,7 +140,7 @@ describe('c-technician-workload-board', () => {
         element.recordId = 'a0A000000000001AAA';
         document.body.appendChild(element);
 
-        getWorkload.error({ message: 'Insufficient access to Service Center' });
+        getWorkloadAdapter.error({ message: 'Insufficient access to Service Center' });
         await flushPromises();
 
         expect(element.shadowRoot.querySelector('lightning-spinner')).toBeNull();
@@ -162,7 +161,7 @@ describe('c-technician-workload-board', () => {
         const toastHandler = jest.fn();
         element.addEventListener('lightning__showtoast', toastHandler);
 
-        getWorkload.emit(MOCK_WORKLOAD);
+        getWorkloadAdapter.emit(MOCK_WORKLOAD);
         await flushPromises();
 
         const reassignButton = element.shadowRoot.querySelector('lightning-button[data-visit-id]');
@@ -172,7 +171,8 @@ describe('c-technician-workload-board', () => {
         const modal = element.shadowRoot.querySelector('section[role="dialog"]');
         expect(modal).not.toBeNull();
 
-        const targetSelect = element.shadowRoot.querySelector('lightning-combobox[name="targetTechnician"]');
+        const targetSelect = findComboboxByName(element.shadowRoot, 'targetTechnician');
+        expect(targetSelect).not.toBeUndefined();
         targetSelect.dispatchEvent(new CustomEvent('change', { detail: { value: 'a0B000000000002AAA' } }));
         await flushPromises();
 

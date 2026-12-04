@@ -36,12 +36,13 @@ export default class TechnicianWorkloadBoard extends LightningElement {
     wiredWorkload(result) {
         this.wiredWorkloadResult = result;
         const { data, error } = result;
-        this.isLoading = false;
 
         if (data) {
+            this.isLoading = false;
             this.errorMessage = undefined;
             this.technicians = data.map((tech) => this.enrichTechnician(tech));
         } else if (error) {
+            this.isLoading = false;
             this.technicians = [];
             this.errorMessage = this.extractErrorMessage(error);
         }
