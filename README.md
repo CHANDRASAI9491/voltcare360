@@ -71,13 +71,20 @@ sf project deploy start `
   --source-dir force-app/main/default/permissionsets `
   --wait 10
 
-# Phase C: Lightning Web Component, Flow & Record Page
+# Phase C: Lightning Web Component, Flow, Record Page & Layouts
 sf project deploy start `
   --source-dir force-app/main/default/lwc `
   --source-dir force-app/main/default/flows `
   --source-dir force-app/main/default/flexipages `
+  --source-dir force-app/main/default/layouts `
   --source-dir force-app/main/default/objects/Service_Center__c/Service_Center__c.object-meta.xml `
   --wait 10
+```
+
+Deploy only page layouts (`Case`, `Asset`, `Account` `"VoltCare"` sections + all 6 custom object layouts):
+
+```powershell
+sf project deploy start --source-dir force-app/main/default/layouts --wait 10
 ```
 
 ---
@@ -106,6 +113,15 @@ To delete the smoke test records afterwards:
 ```powershell
 sf apex run --file scripts/apex/cleanup.apex --target-org VoltCareDev
 ```
+
+### Technician User Provisioning (`scripts/apex/createTechUser.apex`)
+Assign `VoltCare_Admin` to the deploying admin user (`sf org assign permset --name VoltCare_Admin --target-org VoltCareDev`), and create a non-admin `Standard User` technician assigned only `VoltCare_Technician` (requires an available `Salesforce` license in the org):
+
+```powershell
+sf apex run --file scripts/apex/createTechUser.apex --target-org VoltCareDev
+```
+
+*(Note: Developer Edition orgs include 2 `Salesforce` licenses. In `VoltCareDev`, `78945@alts.com` holds `VoltCare_Admin` and `ck3022593@gmail.com` is the active `Standard User` with `VoltCare_Technician` assigned and no `VoltCare_Admin`.)*
 
 ### Apex Tests & Code Coverage
 Run the VoltCare 360 Apex test suite with code coverage:
@@ -145,16 +161,12 @@ npm run test:unit
 
 ## Manual Setup
 
-The following org-level settings cannot be deployed as project metadata and must be configured in Salesforce Setup:
+Only the following two org-level settings remain manual because Salesforce Metadata API (`CurrencySettings` and `AddressSettings`) cannot deploy single-currency corporate locale (`INR`) or run the initial State/Country Picklist data-scan activation wizard:
 
 1. **Single-Currency INR (`₹`)**:
    - Navigate to **Setup > Company Information > Edit**.
-   - Set **Currency Locale** to **English (India) - INR** and ensure **Activate Multiple Currencies** remains unchecked.
+   - Set **Currency Locale** to **English (India) - INR** and ensure **Activate Multiple Currencies** remains unchecked (`CurrencySettings` only controls Multi-Currency enablement).
 2. **State and Country/Territory Picklists**:
    - Navigate to **Setup > State and Country/Territory Picklists**.
-   - Configure and activate **India** (`Telangana`, `Karnataka`, `Tamil Nadu`) and **United States** (`California`, `Texas`) for standard Address fields (such as `Contact.MailingCountry`, validated by `VR_04_Contact_Mobile_Format`).
-   - *(Note: `Service_Center__c.Country__c` and `Service_Center__c.State__c` are deployed as dependent custom picklists in this project.)*
-3. **Assign Permission Sets to Users**:
-   - Navigate to **Setup > Permission Sets** (or use `sf org assign permset`).
-   - Assign **`VoltCare_Admin`** to Service Center Managers and Administrators (`sf org assign permset --name VoltCare_Admin --target-org VoltCareDev`).
-   - Assign **`VoltCare_Technician`** to Field Technicians (grants visit read/edit, spare parts read, and `Part_Usage__c` create/read/edit without `Bypass_Validation`).
+   - Run the scan/conversion wizard, configure **India** (`Telangana`, `Karnataka`, `Tamil Nadu`) and **United States** (`California`, `Texas`), and enable the picklists for standard Address fields (such as `Contact.MailingCountry`, validated by `VR_04_Contact_Mobile_Format`).
+   - *(Note: `Service_Center__c.Country__c` and `Service_Center__c.State__c` are already deployed as dependent custom picklists in this project.)*
