@@ -134,6 +134,20 @@ private class TechnicianWorkloadControllerTest {
             } catch (AuraHandledException ex) {
                 System.assert(ex.getMessage().contains('Case Service Center'), 'Unexpected VR_03 message: ' + ex.getMessage());
             }
+
+            try {
+                TechnicianWorkloadController.reassignVisit(center.Id, otherCenterTech.Id);
+                System.assert(false, 'Expected visit not found exception.');
+            } catch (AuraHandledException ex) {
+                System.assert(ex.getMessage().contains('not found'), 'Unexpected missing visit message: ' + ex.getMessage());
+            }
+
+            try {
+                TechnicianWorkloadController.reassignVisit(visit.Id, center.Id);
+                System.assert(false, 'Expected technician not found exception.');
+            } catch (AuraHandledException ex) {
+                System.assert(ex.getMessage().contains('not found'), 'Unexpected missing tech message: ' + ex.getMessage());
+            }
         }
 
         System.runAs(techUser) {

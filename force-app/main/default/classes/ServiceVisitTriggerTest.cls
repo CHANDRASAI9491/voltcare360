@@ -115,35 +115,38 @@ private class ServiceVisitTriggerTest {
     static void testValidationRulesVr02AndVr03AndTriggerToggle() {
         Case parentCase = [SELECT Id FROM Case LIMIT 1];
         Technician__c techB = [SELECT Id FROM Technician__c WHERE Employee_ID__c = 'EMP-B1' LIMIT 1];
+        User nonBypassUser = TestDataFactory.createUserWithPermissionSet('svnb', 'System Administrator', null);
 
-        // VR_02_Future_Scheduled_Date
-        Service_Visit__c pastVisit = TestDataFactory.createServiceVisit(
-            parentCase.Id,
-            null,
-            Datetime.now().addHours(-2),
-            'Scheduled',
-            false
-        );
-        try {
-            insert pastVisit;
-            System.assert(false, 'Expected VR_02_Future_Scheduled_Date to block past Scheduled_Date_Time__c.');
-        } catch (DmlException ex) {
-            System.assert(ex.getMessage().contains('cannot be in the past'), 'Unexpected VR_02 error: ' + ex.getMessage());
-        }
+        System.runAs(nonBypassUser) {
+            // VR_02_Future_Scheduled_Date
+            Service_Visit__c pastVisit = TestDataFactory.createServiceVisit(
+                parentCase.Id,
+                null,
+                Datetime.now().addHours(-2),
+                'Scheduled',
+                false
+            );
+            try {
+                insert pastVisit;
+                System.assert(false, 'Expected VR_02_Future_Scheduled_Date to block past Scheduled_Date_Time__c.');
+            } catch (DmlException ex) {
+                System.assert(ex.getMessage().contains('cannot be in the past'), 'Unexpected VR_02 error: ' + ex.getMessage());
+            }
 
-        // VR_03_Technician_Center_Match
-        Service_Visit__c crossCenterVisit = TestDataFactory.createServiceVisit(
-            parentCase.Id,
-            techB.Id,
-            Datetime.now().addDays(1),
-            'Scheduled',
-            false
-        );
-        try {
-            insert crossCenterVisit;
-            System.assert(false, 'Expected VR_03_Technician_Center_Match to block cross-center technician.');
-        } catch (DmlException ex) {
-            System.assert(ex.getMessage().contains('Case Service Center'), 'Unexpected VR_03 error: ' + ex.getMessage());
+            // VR_03_Technician_Center_Match
+            Service_Visit__c crossCenterVisit = TestDataFactory.createServiceVisit(
+                parentCase.Id,
+                techB.Id,
+                Datetime.now().addDays(1),
+                'Scheduled',
+                false
+            );
+            try {
+                insert crossCenterVisit;
+                System.assert(false, 'Expected VR_03_Technician_Center_Match to block cross-center technician.');
+            } catch (DmlException ex) {
+                System.assert(ex.getMessage().contains('Case Service Center'), 'Unexpected VR_03 error: ' + ex.getMessage());
+            }
         }
 
         // Trigger toggle check

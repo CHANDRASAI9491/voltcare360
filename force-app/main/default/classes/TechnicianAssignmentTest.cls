@@ -69,9 +69,9 @@ private class TechnicianAssignmentTest {
         // Give Tech One 1 existing open visit so Tech Two (0 open) is picked first
         TestDataFactory.createServiceVisit(acCase.Id, t1.Id, Datetime.now().addDays(1), 'In Progress', true);
 
-        // Unassigned visits for test
-        TestDataFactory.createServiceVisit(acCase.Id, null, Datetime.now().addDays(2), 'Scheduled', true);
-        TestDataFactory.createServiceVisit(wmCase.Id, null, Datetime.now().addDays(2), 'Scheduled', true);
+        // Unassigned visits created with In Progress so Flow on Scheduled-create doesn't pre-assign before explicit test
+        TestDataFactory.createServiceVisit(acCase.Id, null, Datetime.now().addDays(2), 'In Progress', true);
+        TestDataFactory.createServiceVisit(wmCase.Id, null, Datetime.now().addDays(2), 'In Progress', true);
     }
 
     @IsTest
@@ -122,8 +122,8 @@ private class TechnicianAssignmentTest {
         update existing;
 
         List<Service_Visit__c> newVisits = new List<Service_Visit__c>{
-            TestDataFactory.createServiceVisit(acCase.Id, null, Datetime.now().addDays(3), 'Scheduled', false),
-            TestDataFactory.createServiceVisit(acCase.Id, null, Datetime.now().addDays(4), 'Scheduled', false)
+            TestDataFactory.createServiceVisit(acCase.Id, null, Datetime.now().addDays(3), 'In Progress', false),
+            TestDataFactory.createServiceVisit(acCase.Id, null, Datetime.now().addDays(4), 'In Progress', false)
         };
         insert newVisits;
 
@@ -139,5 +139,42 @@ private class TechnicianAssignmentTest {
         ];
         System.assertEquals('EMP-001', results[0].Technician__r.Employee_ID__c, 'Lowest Employee_ID__c breaks 0-0 tie.');
         System.assertEquals('EMP-002', results[1].Technician__r.Employee_ID__c, 'Second visit balances to EMP-002.');
+    }
+
+    @IsTest
+    static void testClearsExistingTechWhenNoMatchAndEmployeeIdNullTieBreak() {
+        Service_Center__c center = [SELECT Id FROM Service_Center__c WHERE Name = 'Hyderabad Center' LIMIT 1];
+        Technician__c existingAcTech = [SELECT Id FROM Technician__c WHERE Employee_ID__c = 'EMP-001' LIMIT 1];
+        // Add a tech with null Employee_ID__c and Refrigerator skill
+        Technician__c nullEmpTech = TestDataFactory.createTechnician(
+            'Null Emp Tech',
+            center.Id,
+            null,
+            'Refrigerator',
+            'Available',
+            null,
+            true
+        );
+
+        Account acc = [SELECT Id FROM Account LIMIT 1];
+        Contact con = [SELECT Id FROM Contact LIMIT 1];
+        Asset wmAsset = [SELECT Id FROM Asset WHERE Product_Category__c = 'Washing Machine' LIMIT 1];
+        Asset rfAsset = TestDataFactory.createAsset('Fridge', acc.Id, 'Refrigerator', Date.today().addDays(-10), true);
+        Case wmCase = TestDataFactory.createCase(acc.Id, con.Id, wmAsset.Id, center.Id, 'Washing Machine', true);
+        Case rfCase = TestDataFactory.createCase(acc.Id, con.Id, rfAsset.Id, center.Id, 'Refrigerator', true);
+
+        Service_Visit__c wmVisit = TestDataFactory.createServiceVisit(wmCase.Id, existingAcTech.Id, Datetime.now().addDays(5), 'Scheduled', true);
+        Service_Visit__c rfVisit = TestDataFactory.createServiceVisit(rfCase.Id, null, Datetime.now().addDays(5), 'Scheduled', true);
+
+        Test.startTest();
+        TechnicianAssignmentService.assign(new List<Id>{ wmVisit.Id, rfVisit.Id });
+        Test.stopTest();
+
+        Service_Visit__c updatedWm = [SELECT Technician__c FROM Service_Visit__c WHERE Id = :wmVisit.Id];
+        System.assertEquals(null, updatedWm.Technician__c, 'Unmatched visit should clear prior technician.');
+
+        Service_Visit__c updatedRf = [SELECT Technician__c FROM Service_Visit__c WHERE Id = :rfVisit.Id];
+        System.assertNotEquals(null, updatedRf.Technician__c, 'Refrigerator visit should be assigned.');
+        System.assertNotEquals(null, nullEmpTech.Id);
     }
 }

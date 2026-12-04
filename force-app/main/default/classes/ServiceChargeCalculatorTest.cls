@@ -93,6 +93,12 @@ private class ServiceChargeCalculatorTest {
         // Zero parts cost on AMC visit -> 0.00
         Service_Visit__c zeroVisit = new Service_Visit__c();
         System.assertEquals(0.00, calc.calculate(zeroVisit, amcCase), 'Zero parts cost AMC visit should be 0.');
+
+        // Null rateConfig fallback defaults (499 / 18 / 20)
+        IServiceChargeCalculator nullStd = new StandardChargeCalculator(null);
+        System.assertEquals(588.82, nullStd.calculate(zeroVisit, amcCase), 'Null rate Standard should default to 499 + 18% GST.');
+        IServiceChargeCalculator nullAmc = new AmcChargeCalculator(null);
+        System.assertEquals(944.00, nullAmc.calculate(visit, amcCase), 'Null rate AMC should default to 20% discount + 18% GST.');
     }
 
     @IsTest
@@ -133,43 +139,46 @@ private class ServiceChargeCalculatorTest {
         Case stdCase = [SELECT Id FROM Case WHERE Product_Category__c = 'Refrigerator' LIMIT 1];
         Case warrantyCase = [SELECT Id FROM Case WHERE Product_Category__c = 'AC' LIMIT 1];
 
-        // VR_01_Resolution_Notes_Required
-        stdCase.Status = 'Closed';
-        try {
-            update stdCase;
-            System.assert(false, 'Expected VR_01_Resolution_Notes_Required to block Case close without notes.');
-        } catch (DmlException ex) {
-            System.assert(ex.getMessage().contains('Resolution Notes'), 'Unexpected VR_01 error: ' + ex.getMessage());
-        }
+        User nonBypassUser = TestDataFactory.createUserWithPermissionSet('nbusr', 'System Administrator', null);
+        System.runAs(nonBypassUser) {
+            // VR_01_Resolution_Notes_Required
+            stdCase.Status = 'Closed';
+            try {
+                update stdCase;
+                System.assert(false, 'Expected VR_01_Resolution_Notes_Required to block Case close without notes.');
+            } catch (DmlException ex) {
+                System.assert(ex.getMessage().contains('Resolution Notes'), 'Unexpected VR_01 error: ' + ex.getMessage());
+            }
 
-        // VR_04_Contact_Mobile_Format (India & US invalid)
-        Contact invalidIndia = TestDataFactory.createContact('BadIN', acc.Id, 'India', '1234567890', false);
-        try {
-            insert invalidIndia;
-            System.assert(false, 'Expected VR_04 to reject Indian mobile not starting with 6-9.');
-        } catch (DmlException ex) {
-            System.assert(ex.getMessage().contains('valid 10-digit mobile'), 'Unexpected VR_04 error: ' + ex.getMessage());
-        }
+            // VR_04_Contact_Mobile_Format (India & US invalid)
+            Contact invalidIndia = TestDataFactory.createContact('BadIN', acc.Id, 'India', '1234567890', false);
+            try {
+                insert invalidIndia;
+                System.assert(false, 'Expected VR_04 to reject Indian mobile not starting with 6-9.');
+            } catch (DmlException ex) {
+                System.assert(ex.getMessage().contains('valid 10-digit mobile'), 'Unexpected VR_04 error: ' + ex.getMessage());
+            }
 
-        Contact validUs = TestDataFactory.createContact('GoodUS', acc.Id, 'United States', '4155551234', true);
-        System.assertNotEquals(null, validUs.Id, 'Valid US mobile should succeed.');
+            Contact validUs = TestDataFactory.createContact('GoodUS', acc.Id, 'United States', '4155551234', true);
+            System.assertNotEquals(null, validUs.Id, 'Valid US mobile should succeed.');
 
-        // VR_05_Goodwill_Validation (exceeds 20000 and warranty check)
-        stdCase.Status = 'New';
-        stdCase.Goodwill_Amount__c = 25000;
-        try {
-            update stdCase;
-            System.assert(false, 'Expected VR_05 to reject Goodwill > 20,000.');
-        } catch (DmlException ex) {
-            System.assert(ex.getMessage().contains('20,000'), 'Unexpected VR_05 error: ' + ex.getMessage());
-        }
+            // VR_05_Goodwill_Validation (exceeds 20000 and warranty check)
+            stdCase.Status = 'New';
+            stdCase.Goodwill_Amount__c = 25000;
+            try {
+                update stdCase;
+                System.assert(false, 'Expected VR_05 to reject Goodwill > 20,000.');
+            } catch (DmlException ex) {
+                System.assert(ex.getMessage().contains('20,000'), 'Unexpected VR_05 error: ' + ex.getMessage());
+            }
 
-        warrantyCase.Goodwill_Amount__c = 1000;
-        try {
-            update warrantyCase;
-            System.assert(false, 'Expected VR_05 to reject Goodwill on under-warranty Asset.');
-        } catch (DmlException ex) {
-            System.assert(ex.getMessage().contains('under warranty'), 'Unexpected VR_05 warranty error: ' + ex.getMessage());
+            warrantyCase.Goodwill_Amount__c = 1000;
+            try {
+                update warrantyCase;
+                System.assert(false, 'Expected VR_05 to reject Goodwill on under-warranty Asset.');
+            } catch (DmlException ex) {
+                System.assert(ex.getMessage().contains('under warranty'), 'Unexpected VR_05 warranty error: ' + ex.getMessage());
+            }
         }
 
         // Bypass_Validation permission allows admin bypass

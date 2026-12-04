@@ -100,7 +100,8 @@ public class TestDataFactory {
             Service_Center__c = centerId,
             Employee_ID__c = employeeId,
             Phone__c = '9876543211',
-            Email__c = employeeId.toLowerCase() + '@voltcare.example.com',
+            Email__c = (String.isNotBlank(employeeId) ? employeeId.toLowerCase() : 'tech' + nextToken()) +
+                '@voltcare.example.com',
             Skills__c = skills,
             Status__c = status,
             User__c = userId

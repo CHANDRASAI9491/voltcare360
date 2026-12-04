@@ -103,9 +103,16 @@ public with sharing class ServiceVisitTriggerHandler {
         if (oldMap != null && newList != null) {
             for (Service_Visit__c visit : newList) {
                 Service_Visit__c oldVisit = oldMap.get(visit.Id);
+                Boolean statusAffectsTotals =
+                    oldVisit != null &&
+                    visit.Status__c != oldVisit.Status__c &&
+                    (visit.Status__c == STATUS_COMPLETED ||
+                    oldVisit.Status__c == STATUS_COMPLETED ||
+                    visit.Status__c == STATUS_CANCELLED ||
+                    oldVisit.Status__c == STATUS_CANCELLED);
                 if (
                     oldVisit == null ||
-                    visit.Status__c != oldVisit.Status__c ||
+                    statusAffectsTotals ||
                     visit.Service_Charge__c != oldVisit.Service_Charge__c ||
                     visit.Case__c != oldVisit.Case__c
                 ) {
