@@ -127,6 +127,20 @@ Run all local tests in the org:
 sf apex run test --test-level RunLocalTests --code-coverage --result-format human --wait 20
 ```
 
+### LWC Unit Tests & ESLint
+Install Node dev dependencies once (`node_modules` is excluded via `.gitignore`):
+
+```powershell
+npm install
+```
+
+Run ESLint (`@salesforce/eslint-config-lwc`) and LWC Jest tests:
+
+```powershell
+npm run lint
+npm run test:unit
+```
+
 ---
 
 ## Manual Setup
